@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Investment Performance Analyzer</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Poppins, Arial, sans-serif;
+      background: linear-gradient(135deg,#667eea,#764ba2);
+      padding: 30px;
+      color: #333;
+    }
+    .card {
+      background: #fff;
+      padding: 25px;
+      border-radius: 12px;
+      margin-bottom: 25px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.15);
+    }
+    h2 {
+      margin-bottom: 15px;
+      color: #667eea;
+    }
+    input, button {
+      padding: 10px;
+      width: 100%;
+      margin-bottom: 10px;
+    }
+    .wrapper {
+            width: 100%;
+            max-width: 900px;
+        }
+    .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            animation: slideDown 0.6s ease;
+        }
+    button {
+      background: #667eea;
+      color: white;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: center;
+      font-size: 14px;
+    }
+    th {
+      background: #667eea;
+      color: white;
+    }
+    .chart-container {
+      margin-top: 30px;
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+        <div class="header">
+            <h1>⚡ Investment Calculator</h1>
+            <p>Bandingkan Performa Iteratif vs Rekursif</p>
+        </div>
+<div class="card">
+  <h2>📊 Input Investasi</h2>
+  <input id="initial" type="number" placeholder="Modal awal (contoh: 1000000)">
+  <input id="interest" type="number" placeholder="Bunga per tahun (%)">
+  <input id="maxPeriod" type="number" placeholder="Periode maksimum (contoh: 25)">
+  <button onclick="runSimulation()">Hitung & Bandingkan</button>
+</div>
+
+<div class="card">
+  <h2>📋 Tabel Perbandingan Runtime</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>n (Periode)</th>
+        <th>Recursive Time (ms)</th>
+        <th>Iterative Time (ms)</th>
+      </tr>
+    </thead>
+    <tbody id="resultTable"></tbody>
+  </table>
+</div>
+
+<div class="card chart-container">
+  <h2>📈 Runtime vs Periode</h2>
+  <canvas id="comparisonChart"></canvas>
+</div>
+
+<script>
+let chart;
+
+async function runSimulation() {
+  const initial = Number(document.getElementById("initial").value);
+  const interest = Number(document.getElementById("interest").value) / 100;
+  const maxPeriod = Number(document.getElementById("maxPeriod").value);
+
+  const tableBody = document.getElementById("resultTable");
+  tableBody.innerHTML = "";
+
+  const periods = [];
+  const recursiveTimes = [];
+  const iterativeTimes = [];
+
+  for (let n = 5; n <= maxPeriod; n += 5) {
+    const rates = Array(n).fill(interest);
+
+    const res = await fetch("http://localhost:8080/calculate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initial, rates })
+    });
+
+    const data = await res.json();
+
+    periods.push(n);
+    recursiveTimes.push(Number(data.recursive.time_ms));
+    iterativeTimes.push(Number(data.iterative.time_ms));
+
+    tableBody.innerHTML += `
+      <tr>
+        <td>${n}</td>
+        <td>${data.recursive.time_ms}</td>
+        <td>${data.iterative.time_ms}</td>
+      </tr>
+    `;
+  }
+
+  drawChart(periods, recursiveTimes, iterativeTimes);
+}
+
+function drawChart(periods, recursiveTimes, iterativeTimes) {
+  const ctx = document.getElementById("comparisonChart").getContext("2d");
+
+  if (chart) chart.destroy();
+
+  chart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: periods,
+      datasets: [
+        {
+          label: "Recursive",
+          data: recursiveTimes,
+          borderColor: "#ff6b6b",
+          tension: 0.4,
+          fill: false,
+          pointRadius: 4
+        },
+        {
+          label: "Iterative",
+          data: iterativeTimes,
+          borderColor: "#667eea",
+          tension: 0.4,
+          fill: false,
+          pointRadius: 4
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: "top" }
+      },
+      scales: {
+        x: {
+          title: {
+            display: true,
+            text: "Periode (n)"
+          }
+        },
+        y: {
+          title: {
+            display: true,
+            text: "Execution Time (ms)"
+          },
+          beginAtZero: true
+        }
+      }
+    }
+  });
+}
+</script>
+
+</body>
+</html>
+
